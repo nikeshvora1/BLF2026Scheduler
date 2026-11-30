@@ -43,7 +43,7 @@ button { cursor: pointer; }
 @media (min-width: 560px) {
   .app { box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(22, 24, 29, 0.12); }
 }
-.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .loading, .error { padding: 48px 24px; text-align: center; color: var(--muted); }
 .error code { background: var(--chip); padding: 2px 6px; border-radius: 4px; }
 
@@ -88,7 +88,7 @@ button { cursor: pointer; }
 .icon-btn { width: 44px; height: 44px; border: none; border-radius: 10px; background: #2A2D33; color: #fff; display: flex; align-items: center; justify-content: center; }
 
 /* Scrolling body */
-.body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px calc(var(--tabbar) + 90px); }
+.body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 88px; }
 .day-heading { margin: 18px 4px 2px; font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .slot { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; padding-top: 12px; }
 .clock { display: flex; flex-direction: column; padding-top: 12px; }
@@ -126,7 +126,7 @@ button { cursor: pointer; }
 .btn-outline { height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 
 /* Floating plan bar */
-.planbar { position: absolute; left: 16px; right: 16px; bottom: calc(var(--tabbar) + 8px); height: 56px; border: none; border-radius: 16px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 16px; box-shadow: 0 8px 24px rgba(22, 24, 29, 0.25); }
+.planbar { position: absolute; left: 16px; right: 16px; bottom: 8px; height: 56px; border: none; border-radius: 16px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 16px; box-shadow: 0 8px 24px rgba(22, 24, 29, 0.25); }
 .planbar-count { width: 32px; height: 32px; border-radius: 50%; background: var(--heart); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; }
 .planbar-text { flex: 1; text-align: left; display: flex; flex-direction: column; }
 .planbar-text b { font-size: 15px; font-weight: 600; }
@@ -173,10 +173,10 @@ button { cursor: pointer; }
 .fineprint a { color: var(--ink); }
 
 /* Toast */
-.toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar) + 80px); background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; padding: 10px 16px; border-radius: 999px; white-space: nowrap; z-index: 5; }
+.toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 72px); background: var(--ink); color: #fff; font-size: 14px; font-weight: 500; padding: 10px 16px; border-radius: 999px; white-space: nowrap; z-index: 5; }
 
 /* Tab bar */
-.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding: 6px 12px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.tabbar { position: relative; flex: none; z-index: 2; height: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); padding: 6px 12px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .tab { border: none; background: transparent; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; color: #6B6F76; min-height: 52px; }
 .tab[aria-current="page"] { color: var(--ink); font-weight: 700; }
 .tab[data-tab="plan"][aria-current="page"] svg { fill: currentColor; }
