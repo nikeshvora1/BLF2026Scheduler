@@ -17,8 +17,7 @@
     close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     warn: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>',
     chevron: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8E95" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
-    share: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7"/><path d="M12 3v12M7 8l5-5 5 5"/></svg>',
-    cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
+    share: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7"/><path d="M12 3v12M7 8l5-5 5 5"/></svg>'
   };
 
   // ---------- CSV ----------
@@ -234,7 +233,7 @@
     if (n) {
       head += '<div class="stats"><div class="stat"><b>' + n + '</b><small>' + (n === 1 ? 'session' : 'sessions') + '</small></div><div class="stat"><b>' + days.length + '</b><small>' + (days.length === 1 ? 'day' : 'days') + '</small></div>' +
         '<div class="stat' + (cl.pairs ? ' is-clash' : '') + '"><b>' + cl.pairs + '</b><small>' + (cl.pairs === 1 ? 'overlap' : 'overlaps') + '</small></div></div>' +
-        '<div class="actions"><button type="button" class="btn-outline" data-action="share">' + ICON.share + 'Share</button><button type="button" class="btn-outline" data-action="ics">' + ICON.cal + 'Add to calendar</button></div>';
+        '<div class="actions"><button type="button" class="btn-outline" data-action="share">' + ICON.share + 'Share</button></div>';
     }
     head += '</header>';
     let body = '';
@@ -295,32 +294,200 @@
     });
     return lines.join('\n').trim();
   }
-  async function share() {
-    const text = planText();
-    try {
-      if (navigator.share) { await navigator.share({ title: 'My ' + (F.short_name || 'festival') + ' plan', text }); return; }
-      await navigator.clipboard.writeText(text); toast('Plan copied — paste it anywhere');
-    } catch (e) { if (e && e.name !== 'AbortError') toast('Couldn’t share from this browser'); }
-  }
-  function ics() {
-    const pad = (n) => String(n).padStart(2, '0');
-    const stamp = (date, t) => date.replace(/-/g, '') + 'T' + pad(Math.floor(t / 60)) + pad(t % 60) + '00';
-    const fold = (s) => s.replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
-    const tz = F.timezone || 'Asia/Kolkata';
-    const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BLF2026//Planner//EN', 'CALSCALE:GREGORIAN'];
-    clashes().picked.forEach((s) => {
-      out.push('BEGIN:VEVENT', 'UID:' + s.id + '@blf2026-planner', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
-        'DTSTART;TZID=' + tz + ':' + stamp(s.date, s.start), 'DTEND;TZID=' + tz + ':' + stamp(s.date, endOf(s)),
-        'SUMMARY:' + fold(s.title), 'LOCATION:' + fold(VENUES[s.venue].name + ', ' + (F.location || '')),
-        'DESCRIPTION:' + fold(s.all.length ? s.speakers.join(', ') + (s.moderators.length ? ' with ' + s.moderators.join(', ') : '') : ''), 'END:VEVENT');
+  // ---------- share as image ----------
+  const HEART_PATH = 'M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.4 0 5.6 3.1 4.3 6.6-1.8 4.8-9.3 9.4-9.3 9.4z';
+  const SANS = 'Inter, system-ui, -apple-system, sans-serif';
+  const DISP = '"Space Grotesk", Inter, system-ui, sans-serif';
+
+  function wrap(ctx, text, maxW, maxLines) {
+    const words = text.split(/\s+/);
+    const lines = [];
+    let line = '';
+    const push = (l) => lines.push(l);
+    words.forEach((w) => {
+      const tryLine = line ? line + ' ' + w : w;
+      if (ctx.measureText(tryLine).width <= maxW) { line = tryLine; return; }
+      if (line) push(line);
+      line = w;
+      while (ctx.measureText(line).width > maxW) { // a single over-long word: break it
+        let i = line.length; while (i > 1 && ctx.measureText(line.slice(0, i)).width > maxW) i--;
+        push(line.slice(0, i)); line = line.slice(i);
+      }
     });
-    out.push('END:VCALENDAR');
-    const blob = new Blob([out.join('\r\n')], { type: 'text/calendar' });
+    if (line) push(line);
+    if (lines.length > maxLines) {
+      const kept = lines.slice(0, maxLines);
+      let last = kept[maxLines - 1] + '…';
+      while (ctx.measureText(last).width > maxW && last.length > 2) last = last.slice(0, -2) + '…';
+      kept[maxLines - 1] = last;
+      return kept;
+    }
+    return lines;
+  }
+  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function heart(ctx, x, y, size, color) { ctx.save(); ctx.translate(x, y); ctx.scale(size / 24, size / 24); ctx.fillStyle = color; ctx.fill(new Path2D(HEART_PATH)); ctx.restore(); }
+  function spaced(ctx, v) { if ('letterSpacing' in ctx) ctx.letterSpacing = v; }
+
+  // Lays out (and, if draw is true, paints) the plan card. Returns the total height.
+  function paintPlan(ctx, draw) {
+    const W = 1080, P = 64, TIME_W = 132, GAP = 24;
+    const cl = clashes();
+    const days = DAYS.map((d) => ({ d, items: cl.picked.filter((s) => s.day === d.n) })).filter((x) => x.items.length);
+    const contentX = P + 32 + TIME_W + GAP, contentW = W - contentX - P - 32;
+    let y = P;
+
+    if (draw) { ctx.fillStyle = '#F5F3EE'; ctx.fillRect(0, 0, W, ctx.canvas.height); }
+
+    // header
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '600 24px ' + SANS; spaced(ctx, '3px');
+    if (draw) { ctx.fillStyle = '#5B5F66'; ctx.fillText((F.name || '').toUpperCase(), P, y + 24); }
+    spaced(ctx, '0px');
+    y += 24 + 28;
+    if (draw) heart(ctx, P, y + 6, 76, '#D2372A');
+    ctx.font = '700 92px ' + DISP;
+    if (draw) { ctx.fillStyle = '#16181D'; ctx.fillText('My festival', P + 92, y + 76); }
+    y += 76 + 30;
+    const first = DAYS[0], last = DAYS[DAYS.length - 1];
+    const span = first && last ? new Date(first.date + 'T12:00:00').getDate() + '–' + new Date(last.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
+    ctx.font = '500 30px ' + SANS;
+    if (draw) { ctx.fillStyle = '#5B5F66'; ctx.fillText([span, F.location].filter(Boolean).join(' · '), P, y + 30); }
+    y += 30 + 22;
+    ctx.font = '600 26px ' + SANS;
+    const chips = [plural(cl.picked.length, 'session'), plural(days.length, 'day')];
+    let cx = P;
+    chips.forEach((t) => {
+      const w = ctx.measureText(t).width + 40;
+      if (draw) { roundRect(ctx, cx, y, w, 52, 26); ctx.fillStyle = '#16181D'; ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.fillText(t, cx + 20, y + 35); }
+      cx += w + 12;
+    });
+    y += 52 + 44;
+
+    days.forEach(({ d, items }) => {
+      ctx.font = '700 40px ' + DISP;
+      if (draw) { ctx.fillStyle = '#16181D'; ctx.fillText(d.long, P, y + 40); }
+      y += 40 + 20;
+      const cardTop = y;
+      // measure rows first so the card can be drawn behind them
+      const rows = items.map((s) => {
+        ctx.font = '600 36px ' + SANS; const tl = wrap(ctx, s.title, contentW, 3);
+        ctx.font = '400 26px ' + SANS;
+        const ppl = s.all.length ? s.speakers.join(', ') + (s.moderators.length ? (s.speakers.length ? ' with ' : 'With ') + s.moderators.join(', ') : '') : '';
+        const pl = ppl ? wrap(ctx, ppl, contentW, 2) : [];
+        const clash = !!cl.map[s.id];
+        const h = Math.max(32 + 40 + 16 + tl.length * 46 + (pl.length ? 6 + pl.length * 36 : 0) + (clash ? 12 + 34 : 0), 110) + 32;
+        return { s, tl, pl, clash, h };
+      });
+      const cardH = rows.reduce((a, r) => a + r.h, 0);
+      if (draw) {
+        ctx.save(); ctx.shadowColor = 'rgba(22,24,29,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+        roundRect(ctx, P, cardTop, W - 2 * P, cardH, 28); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
+      }
+      rows.forEach((r, i) => {
+        const { s } = r;
+        let ry = y + 32;
+        if (draw) {
+          if (i) { ctx.fillStyle = '#EEEAE2'; ctx.fillRect(P + 32, y, W - 2 * P - 64, 2); }
+          const k = clock(s.start);
+          ctx.fillStyle = '#16181D'; ctx.font = '600 40px ' + DISP; ctx.fillText(k.c, P + 32, ry + 36);
+          ctx.fillStyle = '#5B5F66'; ctx.font = '600 22px ' + SANS; ctx.fillText(k.ap.toUpperCase(), P + 32, ry + 70);
+          ctx.font = '500 22px ' + SANS;
+          if (s.end != null) { const e = clock(s.end); ctx.fillText('till ' + e.c + (e.ap === k.ap ? '' : ' ' + e.ap), P + 32, ry + 100); }
+          else ctx.fillText('onwards', P + 32, ry + 100);
+          // venue pill + duration
+          const v = VENUES[s.venue];
+          ctx.font = '600 22px ' + SANS;
+          const pw = ctx.measureText(v.name).width + 32;
+          roundRect(ctx, contentX, ry, pw, 40, 20); ctx.fillStyle = v.color; ctx.fill();
+          ctx.fillStyle = v.text_color; ctx.fillText(v.name, contentX + 16, ry + 28);
+          ctx.fillStyle = '#5B5F66'; ctx.font = '500 24px ' + SANS; ctx.fillText(dur(s), contentX + pw + 16, ry + 29);
+        }
+        ry += 40 + 16;
+        ctx.font = '600 36px ' + SANS;
+        r.tl.forEach((l) => { if (draw) { ctx.fillStyle = '#16181D'; ctx.fillText(l, contentX, ry + 36); } ry += 46; });
+        if (r.pl.length) {
+          ry += 6; ctx.font = '400 26px ' + SANS;
+          r.pl.forEach((l) => { if (draw) { ctx.fillStyle = '#5B5F66'; ctx.fillText(l, contentX, ry + 27); } ry += 36; });
+        }
+        if (r.clash && draw) {
+          ry += 12; ctx.font = '600 24px ' + SANS;
+          const t = 'Overlaps with another pick';
+          const tw = ctx.measureText(t).width + 28;
+          roundRect(ctx, contentX, ry, tw, 34, 17); ctx.fillStyle = '#FFF6EA'; ctx.fill();
+          ctx.fillStyle = '#8A4200'; ctx.fillText(t, contentX + 14, ry + 25);
+        }
+        y += r.h;
+      });
+      y += 44;
+    });
+
+    // footer
+    const link = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
+    if (draw) { ctx.fillStyle = '#D6D1C6'; ctx.fillRect(P, y, W - 2 * P, 2); }
+    y += 2 + 36;
+    if (draw) {
+      heart(ctx, P, y - 4, 32, '#D2372A');
+      ctx.fillStyle = '#16181D'; ctx.font = '600 28px ' + SANS; ctx.fillText('Build your own festival', P + 44, y + 22);
+      ctx.fillStyle = '#5B5F66'; ctx.font = '500 26px ' + SANS;
+      const lw = ctx.measureText(link).width; ctx.fillText(link, W - P - lw, y + 22);
+    }
+    y += 28 + P;
+    return y;
+  }
+
+  async function makePlanImage() {
+    try {
+      await Promise.all(['700 92px "Space Grotesk"', '600 40px "Space Grotesk"', '400 26px Inter', '600 36px Inter', '500 26px Inter'].map((f) => document.fonts.load(f)));
+    } catch (e) { /* fall back to system fonts */ }
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.canvas.width = 1080; measure.canvas.height = 10;
+    const h = Math.ceil(paintPlan(measure, false));
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080; canvas.height = Math.max(h, 1350);
+    paintPlan(canvas.getContext('2d'), true);
+    return new Promise((res) => canvas.toBlob(res, 'image/png'));
+  }
+
+  let shareFile = null;
+  async function openShare() {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet-backdrop';
+    sheet.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="Share your plan"><div class="sheet-head"><b>Share your plan</b><button type="button" class="sheet-close" data-action="close-share" aria-label="Close">' + ICON.close + '</button></div>' +
+      '<div class="sheet-preview"><p class="loading">Making your image…</p></div><div class="sheet-actions"></div></div>';
+    document.getElementById('app').appendChild(sheet);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) closeShare(); });
+    const blob = await makePlanImage();
+    if (!blob) { sheet.querySelector('.sheet-preview').innerHTML = '<p class="loading">Couldn’t make the image on this browser.</p>'; }
+    else {
+      shareFile = new File([blob], 'blf2026-my-plan.png', { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      sheet.dataset.url = url;
+      sheet.querySelector('.sheet-preview').innerHTML = '<img src="' + url + '" alt="Your festival plan as an image">';
+    }
+    const canFiles = !!(shareFile && navigator.canShare && navigator.canShare({ files: [shareFile] }));
+    sheet.querySelector('.sheet-actions').innerHTML =
+      (shareFile ? '<button type="button" class="btn" data-action="' + (canFiles ? 'share-image' : 'save-image') + '">' + (canFiles ? 'Share image' : 'Save image') + '</button>' : '') +
+      '<button type="button" class="btn-outline" data-action="copy-text">Copy as text</button>';
+  }
+  function closeShare() {
+    const s = document.querySelector('.sheet-backdrop');
+    if (s) { if (s.dataset.url) URL.revokeObjectURL(s.dataset.url); s.remove(); }
+    shareFile = null;
+  }
+  async function shareImage() {
+    try { await navigator.share({ files: [shareFile], title: 'My ' + (F.short_name || 'festival') + ' plan' }); closeShare(); }
+    catch (e) { if (e && e.name !== 'AbortError') saveImage(); }
+  }
+  function saveImage() {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'blf2026-my-plan.ics';
+    a.href = URL.createObjectURL(shareFile); a.download = shareFile.name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast('Calendar file downloaded');
+    toast('Image saved');
+  }
+  async function copyText() {
+    try { await navigator.clipboard.writeText(planText()); toast('Plan copied as text'); closeShare(); }
+    catch (e) { toast('Couldn’t copy from this browser'); }
   }
 
   // ---------- events ----------
@@ -335,9 +502,13 @@
     else if (a === 'clear-person') { state.person = null; render({ resetScroll: true }); }
     else if (a === 'reset') { Object.assign(state, { q: '', venue: 'all', person: null }); render({ resetScroll: true }); }
     else if (a === 'heart') { const id = el.dataset.id; if (state.hearts.has(id)) state.hearts.delete(id); else state.hearts.add(id); saveHearts(); render(); }
-    else if (a === 'share') share();
-    else if (a === 'ics') ics();
+    else if (a === 'share') openShare();
+    else if (a === 'close-share') closeShare();
+    else if (a === 'share-image') shareImage();
+    else if (a === 'save-image') saveImage();
+    else if (a === 'copy-text') copyText();
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeShare(); });
   document.addEventListener('input', (e) => {
     const k = e.target.dataset && e.target.dataset.input;
     if (!k) return;

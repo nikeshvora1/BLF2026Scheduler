@@ -2,8 +2,7 @@
 
 A mobile-first page for planning your own Bangalore Literature Festival 2026 (11–13 Dec, Freedom Park).
 Browse the programme by day and venue, search or tap any person to see all their sessions, heart what
-you want to attend, and get a day-by-day plan with overlap warnings, free-time gaps, Share and
-"Add to calendar".
+you want to attend, and get a day-by-day plan with overlap warnings, free-time gaps and Share.
 
 Plain HTML, CSS and JavaScript that reads three CSV files. No build step, no dependencies. Made for GitHub Pages.
 
@@ -25,7 +24,7 @@ files. Use the GitHub Pages link, or any local static server if you have one.
 |---|---|
 | `data/schedule.csv` | One row per session |
 | `data/venues.csv` | Venue code → display name and tag colours |
-| `data/festival.csv` | Festival name, location, timezone, source URL, last-synced date |
+| `data/festival.csv` | Festival name, location, source URL, last-synced date |
 
 You can edit them in Excel, Numbers or Google Sheets (export as CSV), or straight in GitHub's web editor.
 
@@ -64,7 +63,7 @@ Aditya Prakash Ensemble has no end time.
 ```
 index.html     page shell and tab bar
 styles.css     all styling
-app.js         CSV loading, filtering, hearts, plan, share, calendar export, ?check
+app.js         CSV loading, filtering, hearts, plan, share, ?check
 data/*.csv     the content
 .nojekyll      tells GitHub Pages to serve the files as-is
 ```
